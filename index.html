@@ -118,7 +118,16 @@ function carre(n){const h=Math.random();let k,a,b,c;
 const T={eq:{nom:'Premier degré',ex:`3${X} + 5 = ${X} ${M} 7`,g:eq1,niv:5,ch:1},
  prod:{nom:'Produit nul',ex:`(${X} ${M} 2)(${X} + 5) = 0`,g:prod,niv:4,ch:2},
  carre:{nom:'Équation x² = a',ex:`${X2} = 49`,g:carre,niv:4,ch:2}};
-const nouvelle=(t,n)=>({...T[t].g(n),t,n});
+/* Pas de répétition : on écarte les dernières équations vues dans le même thème */
+const VUES='equations-3e-vues';let vues={};try{vues=JSON.parse(localStorage.getItem(VUES))||{}}catch(e){}
+function nouvelle(t,n){let q,c,i=0;const l=Array.isArray(vues[t])?vues[t]:[];
+  do{q={...T[t].g(n),t,n};c=q.texte||q.html}while(l.includes(c)&&++i<300);
+  vues={...vues,[t]:[...l,c].slice(-10)};try{localStorage.setItem(VUES,JSON.stringify(vues))}catch(e){}
+  return q}
+/* Évaluation blanche : toujours une ou deux équations x² = a impossibles sur les trois */
+function serie(plan,sur){const avant=vues;let qs,k,i=0;
+  do{vues=avant;qs=plan.map(([t,n])=>nouvelle(t,n));k=qs.filter(q=>q.t==='carre'&&!q.sols.length).length}while(sur===20&&(k<1||k>2)&&++i<100);
+  return qs}
 /* ---------- Lecture et contrôle des réponses ---------- */
 function lire(s){s=s.trim().replace(/\s/g,'').replace(/[−–]/g,'-').replace(/,/g,'.').replace(/^x=/i,'');
   let m=s.match(/^([+-]?)(\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
@@ -142,13 +151,15 @@ function juge(q,vals,aucune){
 /* ---------- Progression, sur cet appareil seulement ---------- */
 const CLE='equations-3e-v1',vide=()=>({xp:0,b5:null,b20:null,th:{eq:{n:1,s:0,ok:0,max:0},prod:{n:1,s:0,ok:0,max:0},carre:{n:1,s:0,ok:0,max:0}}});
 let P=vide();try{const l=JSON.parse(localStorage.getItem(CLE));if(l&&l.th&&l.th.eq&&l.th.prod&&l.th.carre)P=l}catch(e){}
-const garde=()=>{try{localStorage.setItem(CLE,JSON.stringify(P))}catch(e){}document.getElementById('xp').textContent=P.xp+' points'};
+/* Suivi facultatif : sans effet si la page est utilisée seule */
+const suivi=e=>{try{window.surSuivi&&window.surSuivi(e)}catch(x){}};
+const garde=()=>{suivi({type:'etat'});try{localStorage.setItem(CLE,JSON.stringify(P))}catch(e){}document.getElementById('xp').textContent=P.xp+' points'};
 /* ---------- Interface ---------- */
 const app=document.getElementById('app'),$=s=>app.querySelector(s);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const virg=n=>String(n).replace('.',',');
 const etapes=q=>`<ol class="math">${q.e.map(s=>`<li>${s.replace(/ : ([^:]*=[^:]*)$/,' : <span class="bloc">$1</span>')}</li>`).join('')}</ol><p class="math"><b>${q.sols.length>1?'Solutions':q.sols.length?'Solution':'Aucune solution'}${q.sols.length?' : '+q.sols.map(s=>s.html).join(' et '):''}</b></p>`;
-const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
+const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':q.t==='carre'?'Résous l\'équation, si c\'est possible. Attention : elle peut n\'avoir aucune solution.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
 function champs(q){const deux=T[q.t].ch===2;
   return`<form id="f"><div class="reponse"><label class="math">${q.texte?'Réponse':X+' ='} <input id="r1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>${deux?`<label class="math">ou ${X} = <input id="r2" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`:''}</div>
   ${deux?'<p class="petit">S\'il n\'y a qu\'une solution, laisse la deuxième case vide.</p>':''}
@@ -171,32 +182,33 @@ function accueil(){garde();
   <section class="carte"><div class="theme"><div><h2>Test éclair sur 5</h2><div class="petit">5 questions faciles${P.b5!==null?` · meilleur score : ${virg(P.b5)}/5`:''}</div></div><button id="t5">Commencer</button></div></section>
   <section class="carte"><div class="theme"><div><h2>Évaluation blanche sur 20</h2><div class="petit">10 questions, sans aide, correction à la fin${P.b20!==null?` · meilleur score : ${virg(P.b20)}/20`:''}</div></div><button id="t20">Commencer</button></div></section>
   <div class="rang"><button id="cours">Revoir la méthode</button><button class="lien" id="raz">Effacer ma progression</button></div>
-  <p class="petit">Aucun compte, aucun nom : ta progression reste sur cet appareil.</p>`;
+  <p class="petit" id="prive">Aucun compte, aucun nom : ta progression reste sur cet appareil.</p>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>entraine(b.dataset.t));
   $('#t5').onclick=()=>test([['eq',1],['eq',2],['prod',1],['carre',1],['carre',1]],5);
   $('#t20').onclick=()=>test([['eq',2],['eq',3],['eq',4],['eq',5],['prod',1],['prod',2],['prod',3],['carre',1],['carre',2],['carre',3]],20);
   $('#cours').onclick=cours;
   $('#raz').onclick=()=>{if(confirm('Effacer tous tes points et tes niveaux ?')){P=vide();accueil()}};scrollTo(0,0)}
-function entraine(t){const p=P.th[t],o=T[t],q=nouvelle(t,p.n);let essai=0,aide=false;
+function entraine(t){const p=P.th[t],o=T[t],q=nouvelle(t,p.n);let essai=0,aide=false;suivi({type:'question',mode:'entrainement',q});
   app.innerHTML=`<h2>${o.nom}</h2><div class="rang" role="group" aria-label="Niveau"><span>Niveau</span>${Array.from({length:o.niv},(_,i)=>`<button data-n="${i+1}" aria-pressed="${p.n===i+1}" class="touche" aria-label="Niveau ${i+1}">${i+1}</button>`).join('')}</div><p class="petit">Série en cours : ${p.s} sur 3 pour réussir le niveau</p>${enonce(q)}${champs(q)}`;
   $('#plus').innerHTML='<button type="button" id="aide">Un indice</button> <button type="button" class="lien" id="voir">Voir la correction</button>';
   app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{p.n=+b.dataset.n;p.s=0;entraine(t)});
   const fin=(c,h)=>{garde();avis(c,h);$('#ok').disabled=true;$('#plus').innerHTML='<button type="button" class="fort" id="suiv">Question suivante</button>';$('#ok').hidden=true;$('#suiv').onclick=()=>entraine(t);$('#suiv').focus()};
   $('#aide').onclick=()=>{aide=true;avis('',q.aide)};
-  $('#voir').onclick=()=>{p.s=0;fin('',etapes(q))};
-  brancher(q,r=>{if($('#ok').disabled)return;
+  $('#voir').onclick=()=>{suivi({type:'reponse',mode:'entrainement',q,res:'vu',rep:'correction demandée'});p.s=0;fin('',etapes(q))};
+  brancher(q,(r,x)=>{if($('#ok').disabled)return;
+    if(r.ok||essai)suivi({type:'reponse',mode:'entrainement',q,res:r.ok?(essai||aide?'aide':'juste'):'faux',rep:x});
     if(r.ok){const g=essai||aide?5:10;P.xp+=g;p.ok++;p.s++;let m='';
       if(p.s>=3){p.max=Math.max(p.max,p.n);p.s=0;if(p.n<o.niv){p.n++;m=` Niveau réussi, tu passes au niveau ${p.n} !`}else m=' Tu as réussi le dernier niveau !'}
       fin('ok',`<b>Bravo, +${g} points.</b>${m}${etapes(q)}`)}
     else if(!essai){essai=1;avis('non',`<b>Pas encore.</b> ${r.msg} Tu as un deuxième essai.`)}
     else{p.s=0;fin('non',`<b>Ce n'est pas ça.</b> Voici la correction :${etapes(q)}`)}});
   scrollTo(0,0)}
-function test(plan,sur){const qs=plan.map(([t,n])=>nouvelle(t,n)),rep=[],pt=sur/qs.length;
-  const pose=i=>{const q=qs[i];app.innerHTML=`<p class="petit">Question ${i+1} sur ${qs.length} · ${virg(pt)} point${pt>1?'s':''}</p>${enonce(q)}${champs(q)}`;
+function test(plan,sur){const qs=serie(plan,sur),rep=[],pt=sur/qs.length;
+  const pose=i=>{const q=qs[i];suivi({type:'question',mode:'test'+sur,q});app.innerHTML=`<p class="petit">Question ${i+1} sur ${qs.length} · ${virg(pt)} point${pt>1?'s':''}</p>${enonce(q)}${champs(q)}`;
     $('#plus').innerHTML='<button type="button" class="lien" id="passe">Je ne sais pas</button>';
-    const s=(r,x)=>{rep.push({r,x});i+1<qs.length?pose(i+1):bilan()};
+    const s=(r,x)=>{suivi({type:'reponse',mode:'test'+sur,q,res:r.ok?'juste':r.part?'partiel':'faux',rep:x});rep.push({r,x});i+1<qs.length?pose(i+1):bilan()};
     $('#passe').onclick=()=>s({ok:false,part:0},'pas de réponse');brancher(q,s);scrollTo(0,0)};
-  const bilan=()=>{const n=rep.reduce((a,z)=>a+z.r.part*pt,0),c=sur===5?'b5':'b20';P[c]=Math.max(P[c]??0,n);P.xp+=Math.round(n*(sur===5?4:3));garde();
+  const bilan=()=>{const n=rep.reduce((a,z)=>a+z.r.part*pt,0),c=sur===5?'b5':'b20';P[c]=Math.max(P[c]??0,n);P.xp+=Math.round(n*(sur===5?4:3));suivi({type:'test',sur,note:n});garde();
     app.innerHTML=`<h1>${sur===5?'Test éclair':'Évaluation blanche'}</h1><p class="score">${virg(n)}/${sur}</p>
     ${['eq','prod','carre'].map(t=>{const l=rep.filter((_,i)=>qs[i].t===t);return`<p>${T[t].nom} : ${l.filter(z=>z.r.ok).length} sur ${l.length}</p>`}).join('')}
     <h2>Correction</h2>${qs.map((q,i)=>`<section class="carte"><p class="petit">Question ${i+1} · ${virg(rep[i].r.part*pt)}/${virg(pt)}</p><p class="${q.texte?'':'math'}">${q.texte||q.html}</p><p>Ta réponse : ${esc(rep[i].x)}</p>${rep[i].r.ok?'<p><b>Juste</b></p>':etapes(q)}</section>`).join('')}
