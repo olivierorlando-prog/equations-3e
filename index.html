@@ -37,8 +37,13 @@ ol{padding-left:1.4em}li{margin:.45em 0}
 .rac{white-space:nowrap}.rac>span{border-top:1.5px solid currentColor;padding:0 .1em}
 .bloc{display:inline-block}
 .champ{display:inline-flex;align-items:center;gap:6px}.icone{padding:6px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
-.apercu{min-height:2.6em;display:flex;align-items:center;flex-wrap:wrap;gap:.6em;font-size:1.3rem}.apercu small{font:.92rem system-ui,sans-serif;color:var(--gris)}.trou{border:1.5px dashed currentColor;opacity:.5;padding:0 .3em;border-radius:3px}
-.clavier{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:400px;margin:10px 0;padding:8px;background:var(--trait);border-radius:14px}.clavier button{padding:4px;min-height:46px;font-size:1.2rem}.clavier .op{background:var(--fond)}.clavier .large{grid-column:span 3;font-size:1rem}
+.saisie{display:inline-flex;align-items:center;min-width:7.5em;min-height:50px;padding:4px 12px;border:2px solid var(--trait);border-radius:10px;background:#fff;font-size:1.3rem;cursor:text;white-space:nowrap;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.saisie:focus{outline:3px solid var(--jaune);outline-offset:2px}.saisie .ligne{display:inline-flex;align-items:center;min-height:1.2em}.saisie .op{margin:0 .22em}
+.saisie .frac{font-size:.85em}.saisie .frac>.ligne{justify-content:center;min-width:1em}.saisie .rac{display:inline-flex;align-items:stretch}.saisie .rac>i{font-style:normal}
+.vide{display:inline-block;width:.6em;height:.95em;background:#c9c9c9;vertical-align:middle}.curseur{width:0;height:1.15em;border-left:2px solid var(--encre);margin:0 -1px;display:none;animation:cl 1.1s steps(1) infinite}.saisie:focus .curseur{display:inline-block}@keyframes cl{50%{opacity:0}}
+.clavier{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin:12px 0}.clavier button{padding:2px;min-height:50px;font:1.35rem "STIX Two Math","Cambria Math",Cambria,Georgia,serif;border:1.5px solid #6b7280;border-radius:0;background:#fff}.clavier button:active{background:#e4ebf5}
+.clavier .vide{height:.85em}.clavier .frac .vide{height:.55em;width:.75em}
+@media(max-width:600px){.clavier{grid-template-columns:repeat(5,1fr)}}
 [hidden],#f:has(#ok[hidden]) .clavier,#f:has(#ok[hidden]) .icone{display:none!important}
 .score{font-size:2.6rem;font-weight:700;margin:.1em 0}
 @media(max-width:480px){.tableau{padding:16px 14px;margin:8px 0}main,header{padding:10px 16px}#aucune{padding:8px 10px}.touche{min-width:44px}input{padding:7px 12px}}
@@ -180,39 +185,70 @@ const virg=n=>String(n).replace('.',',');
 const etapes=q=>`<ol class="math">${q.e.map(s=>`<li>${s.replace(/ : ([^:]*=[^:]*)$/,' : <span class="bloc">$1</span>')}</li>`).join('')}</ol><p class="math"><b>${q.sols.length>1?'Solutions':q.sols.length?'Solution':'Aucune solution'}${q.sols.length?' : '+q.sols.map(s=>s.html).join(' et '):''}</b></p>`;
 const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':q.t==='carre'?'Résous l\'équation, si c\'est possible. Attention&nbsp;: elle peut n\'avoir aucune solution.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
 function champs(q){const deux=T[q.t].ch===2;
-  const champ=(id,nom)=>`<span class="champ"><label class="math">${nom} <input id="${id}" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" class="icone" data-pour="${id}" aria-label="Clavier de maths" title="Clavier de maths" aria-expanded="false" aria-controls="clavier"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="3"/><path d="M6 6h.01M11 6h.01M16 6h.01M21 6h.01M6 10h.01M11 10h.01M16 10h.01M21 10h.01M8 14.5h10"/></svg></button></span>`;
-  const touche=([k,nom,h,c])=>`<button type="button" class="${c||''}" data-k="${k}"${nom?` aria-label="${nom}"`:''}>${h||k}</button>`;
-  const T5=['7','8','9',['÷','divisé par','','op'],['suppr','effacer le dernier caractère','⌫','op'],'4','5','6',['×','multiplié par','','op'],['(','ouvrir la parenthèse','','op'],'1','2','3',['−','moins','','op'],[')','fermer la parenthèse','','op'],'0',[',','virgule'],['/','fraction','<span class="frac"><span>a</span><span>b</span></span>','op'],['+','plus','','op'],['√','racine carrée','','op'],['gauche','déplacer le curseur à gauche','◀','op'],['droite','déplacer le curseur à droite','▶','op'],['vider','','Tout effacer','op large']];
+  const champ=(id,nom)=>`<span class="champ"><span class="math">${nom}</span><span class="saisie math" id="${id}" role="textbox" tabindex="0" aria-live="off" data-nom="${q.texte?'Réponse':id==='r1'?'x =':'ou x ='}"></span><button type="button" class="icone" data-pour="${id}" aria-label="Clavier de maths" title="Clavier de maths" aria-expanded="false" aria-controls="clavier"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="3"/><path d="M6 6h.01M11 6h.01M16 6h.01M21 6h.01M6 10h.01M11 10h.01M16 10h.01M21 10h.01M8 14.5h10"/></svg></button></span>`;
+  const V='<span class="vide"></span>',TOUCHES=[...'0123456789'].map(c=>[c]).concat([[',','virgule'],['+','plus'],['−','moins'],['×','multiplié par'],['÷','divisé par'],['(','parenthèses','('+V+')'],['/','fraction',`<span class="frac"><span>${V}</span><span>${V}</span></span>`],['√','racine carrée','√<span style="border-top:1.5px solid">'+V+'</span>'],['droite','avancer le curseur','→'],['suppr','effacer','⌫']]);
   return`<form id="f"><div class="reponse">${champ('r1',q.texte?'Réponse':X+' =')}${deux?champ('r2','ou '+X+' ='):''}</div>
-  <div class="apercu math" id="apercu" aria-hidden="true" hidden></div>
-  <div class="clavier" id="clavier" role="group" aria-label="Clavier de maths" hidden>${T5.map(t=>touche([].concat(t))).join('')}</div>
+  <div class="clavier" id="clavier" role="group" aria-label="Clavier de maths" hidden>${TOUCHES.map(([k,nom,h])=>`<button type="button" data-k="${k}"${nom?` aria-label="${nom}"`:''}>${h||k}</button>`).join('')}</div>
   ${deux?'<p class="petit">S\'il n\'y a qu\'une solution, laisse la deuxième case vide.</p>':''}
-  <div class="rang"><span class="rang" id="rapide" style="margin:0"><button type="button" class="touche" data-k="−" aria-label="signe moins">−</button><button type="button" class="touche" data-k="/" aria-label="fraction">/</button><button type="button" class="touche" data-k="," aria-label="virgule">,</button>${q.t==='carre'?'<button type="button" class="touche" data-k="√" aria-label="racine carrée">√</button>':''}</span>${deux?'<button type="button" id="aucune" aria-pressed="false">Aucune solution</button>':''}</div>
+  <div class="rang">${deux?'<button type="button" id="aucune" aria-pressed="false">Aucune solution</button>':''}</div>
   <div class="rang"><button class="fort" id="ok">Valider</button><span id="plus"></span></div></form><div id="avis"></div>`}
 let padOuvert=false;
-function brancher(q,suite){let cible=$('#r1');const au=$('#aucune'),I=[...app.querySelectorAll('input')],B=[...app.querySelectorAll('.icone')];
-  const montre=()=>{const l=I.map(i=>i.value.trim()),z=$('#apercu');z.hidden=!l.some(Boolean)||!(padOuvert||l.some(v=>/[\/√()×÷*:]/.test(v)));
-    z.innerHTML='<small>Ta réponse :</small>'+l.map(v=>v&&`<span>${lis(v).html}</span>`).filter(Boolean).join('<small>ou</small>')};
-  /* clavier de maths ouvert : celui du téléphone reste fermé */
-  const pad=()=>{$('#clavier').hidden=!padOuvert;$('#rapide').hidden=padOuvert;I.forEach(i=>i.inputMode=padOuvert?'none':'text');B.forEach(b=>b.setAttribute('aria-expanded',padOuvert&&b.dataset.pour===cible.id));montre()};
-  const change=()=>{if(au)au.setAttribute('aria-pressed','false');montre()};
-  I.forEach(i=>{i.onfocus=()=>{cible=i;B.forEach(b=>b.setAttribute('aria-expanded',padOuvert&&b.dataset.pour===i.id))};i.oninput=change});
-  B.forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const i=$('#'+b.dataset.pour);padOuvert=!(padOuvert&&cible===i);cible=i;pad();i.blur();i.focus();if(padOuvert)$('#clavier').scrollIntoView({block:'nearest'})}});
-  app.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const k=b.dataset.k,v=cible.value;let p=cible.selectionStart??v.length,f=cible.selectionEnd??p,n=v;
-    if(k==='gauche')p=Math.max(0,p-1);else if(k==='droite')p=Math.min(v.length,f+1);else if(k==='vider'){n='';p=0}
-    else if(k==='suppr'){if(p===f&&p)p--;n=v.slice(0,p)+v.slice(f)}
-    else{n=v.slice(0,p)+k+v.slice(f);if(n.length>30)return;p++}
-    cible.focus();if(n!==v){cible.value=n;change()}cible.setSelectionRange(p,p)}});
+/* Zone de saisie mathématique. Une ligne est une liste : caractères, {f:[haut,bas]} (fraction) ou {f:[dedans]} (racine) */
+function editeur(el,change,valide){let L=[],R=[],l=L,i=0;
+  const chiffre=c=>typeof c==='string'&&/[\d,]/.test(c),signe=c=>typeof c==='string'&&/[+−×÷]/.test(c);
+  const texte=r=>r.map((c,k)=>{if(!c.f)return c;const g=c.f.map(texte),s=t=>/^(\d+(,\d+)?|√\d+)?$/.test(t)?t:'('+t+')',av=r[k-1],ap=r[k+1];
+    if(c.f.length===1)return'√'+(chiffre(ap)||!/^\d*$/.test(g[0])?'('+g[0]+')':g[0]);
+    const t=s(g[0])+'/'+s(g[1]);return av&&!signe(av)&&av!=='('||chiffre(ap)?'('+t+')':t}).join('');
+  const lieux=r=>r.flatMap((c,k)=>[[r,k],...(c.f?c.f.flatMap(lieux):[])]).concat([[r,r.length]]);
+  const parent=(r,x)=>{for(let k=0;k<r.length;k++)if(r[k].f){if(r[k].f.includes(x))return[r,k];for(const y of r[k].f){const z=parent(y,x);if(z)return z}}};
+  const curs='<span class="curseur"></span>';
+  const ligne=r=>{const n=R.push(r)-1;return`<span class="ligne" data-r="${n}">`+(r.length?'':(r===l?curs:'')+(r===L?'':'<span class="vide"></span>'))+r.map((c,k)=>(r===l&&k===i?curs:'')+(c.f?c.f.length===1?`<span class="rac" data-i="${k}"><i>√</i>${ligne(c.f[0])}</span>`:`<span class="frac" data-i="${k}">${c.f.map(ligne).join('')}</span>`:`<span data-i="${k}"${signe(c)&&k&&!signe(r[k-1])&&r[k-1]!=='('?' class="op"':''}>${c}</span>`)).join('')+(r.length&&r===l&&i===r.length?curs:'')+'</span>'};
+  const valeur=()=>texte(L);
+  const dessine=()=>{R=[];el.innerHTML=ligne(L);el.setAttribute('aria-label',el.dataset.nom+' '+valeur())};
+  const bouge=d=>{const p=lieux(L),n=p.findIndex(([r,k])=>r===l&&k===i)+d;if(p[n])[l,i]=p[n]};
+  const touche=k=>{const avant=valeur();
+    if(k==='gauche')bouge(-1);else if(k==='droite')bouge(1);else if(k==='debut'){l=L;i=0}else if(k==='fin'){l=L;i=L.length}
+    else if(k==='haut'||k==='bas'){const p=parent(L,l),f=p&&p[0][p[1]].f;if(f&&f.length===2){l=f[k==='haut'?0:1];i=l.length}}
+    else if(k==='suppr'){const c=l[i-1];
+      if(!i){const p=parent(L,l);if(p){const[r,n]=p,f=r[n].f,a=f.indexOf(l)?f[0].length:0;r.splice(n,1,...f.flat());l=r;i=n+a}}
+      else if(c.f&&c.f.some(x=>x.length)){l=c.f[c.f.length-1];i=l.length}
+      else{l.splice(i-1,c==='('&&l[i]===')'?2:1);i--}}
+    else if(valeur().length>=30)return;
+    else if(k==='√'){const c={f:[[]]};l.splice(i,0,c);l=c.f[0];i=0}
+    else if(k==='/'){let d=i,n=0;for(;d>0;d--){const c=l[d-1];if(c===')')n++;else if(c==='('){if(!n)break;n--}else if(!n&&!chiffre(c)&&!(c.f&&c.f.length===1))break}
+      let h=l.splice(d,i-d);if(h[0]==='('&&h.indexOf(')')===h.length-1)h=h.slice(1,-1);const c={f:[h,[]]};l.splice(d,0,c);l=c.f[h.length?1:0];i=0}
+    else if(k==='('){l.splice(i,0,'(',')');i++}
+    else if(k===')'&&l[i]===')')i++;
+    else l.splice(i++,0,k);
+    dessine();if(valeur()!==avant)change()};
+  const CLAVIER={'.':',','-':'−','*':'×',':':'÷',ArrowLeft:'gauche',ArrowRight:'droite',ArrowUp:'haut',ArrowDown:'bas',Home:'debut',End:'fin',Backspace:'suppr',r:'√'};
+  el.onkeydown=e=>{if(e.ctrlKey||e.metaKey)return;if(e.key==='Enter'){e.preventDefault();return valide()}
+    if(e.key==='Delete'){e.preventDefault();const a=l,b=i;bouge(1);if(l!==a||i!==b)touche('suppr');return}
+    const k=CLAVIER[e.key]||e.key;if(e.key in CLAVIER||/^[\d,+/()√×÷−]$/.test(k)){e.preventDefault();touche(k)}};
+  el.onclick=e=>{const c=e.target.closest('[data-i]'),z=e.target.closest('[data-r]'),milieu=x=>{const b=x.getBoundingClientRect();return e.clientX>b.left+b.width/2};
+    if(c&&z&&z.contains(c)){l=R[z.dataset.r];i=+c.dataset.i+milieu(c)}else if(z){l=R[z.dataset.r];i=milieu(z)?l.length:0}else{l=L;i=milieu(el.firstChild)?L.length:0}
+    dessine()};
+  dessine();return{el,valeur,touche,vider(){L=[];l=L;i=0;dessine()}}}
+function brancher(q,suite){const au=$('#aucune'),B=[...app.querySelectorAll('.icone')],doigt=!matchMedia('(pointer:fine)').matches;
+  const change=()=>{if(au)au.setAttribute('aria-pressed','false')};
+  const I=[...app.querySelectorAll('.saisie')].map(el=>editeur(el,change,()=>$('#f').requestSubmit()));let cible=I[0];
+  const pad=()=>{$('#clavier').hidden=!padOuvert;B.forEach(b=>b.setAttribute('aria-expanded',padOuvert&&b.dataset.pour===cible.el.id))};
+  I.forEach(c=>c.el.onfocus=()=>{cible=c;pad()});
+  /* au doigt, toucher la zone ouvre le clavier de maths, car celui du téléphone ne s'affiche pas */
+  I.forEach(c=>c.el.addEventListener('click',()=>{cible=c;const ouvre=doigt&&!padOuvert;if(ouvre)padOuvert=true;pad();if(ouvre)$('#clavier').scrollIntoView({block:'nearest'})}));
+  B.forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const c=I.find(c=>c.el.id===b.dataset.pour);padOuvert=!(padOuvert&&cible===c);cible=c;pad();c.el.focus({preventScroll:true});if(padOuvert)$('#clavier').scrollIntoView({block:'nearest'})}});
+  app.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{cible.touche(b.dataset.k);cible.el.focus({preventScroll:true})}});
   pad();
-  if(au)au.onclick=()=>{const v=au.getAttribute('aria-pressed')!=='true';au.setAttribute('aria-pressed',v);if(v){I.forEach(i=>i.value='');montre()}};
+  if(au)au.onclick=()=>{const v=au.getAttribute('aria-pressed')!=='true';au.setAttribute('aria-pressed',v);if(v)I.forEach(c=>c.vider())};
   $('#f').onsubmit=e=>{e.preventDefault();const aucune=!!au&&au.getAttribute('aria-pressed')==='true';
-    const txt=[...app.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean),lus=txt.map(lis),vals=lus.map(l=>l.v);
+    const txt=I.map(c=>c.valeur()).filter(Boolean),lus=txt.map(lis),vals=lus.map(l=>l.v);
     if(!aucune&&!txt.length)return avis('','Écris une réponse avant de valider.');
     if(!aucune&&lus.some(l=>l.neg))return avis('','Un nombre négatif n\'a pas de racine carrée.');
     if(vals.some(Number.isNaN))return avis('','Je ne comprends pas cette écriture. Exemples : −3 ; 2,5 ; 7/3'+(q.t==='carre'?' ; √5':''));
     if(!aucune&&lus.some(l=>l.calc))return avis('','Termine le calcul : écris le résultat, pas l\'opération. Une fraction comme 7/3 convient.');
     suite(juge(q,vals,aucune),aucune?'aucune solution':txt.join(' et '))};
-  if(matchMedia('(pointer:fine)').matches)cible.focus()}
+  if(!doigt||padOuvert)cible.el.focus({preventScroll:true})}
+const joli=x=>/\d/.test(x)?x.split(' et ').map(v=>`<span class="math">${lis(v).html}</span>`).join(' et '):esc(x);
 const avis=(c,h)=>{$('#avis').innerHTML=`<div class="avis ${c}">${h}</div>`;$('#avis').scrollIntoView({block:'nearest'})};
 function accueil(){garde();
   app.innerHTML=`<h1>Équations : prépare ton évaluation</h1><p>Choisis un thème, puis termine par une évaluation blanche.</p>
@@ -249,7 +285,7 @@ function test(plan,sur){const qs=serie(plan,sur),rep=[],pt=sur/qs.length;
   const bilan=()=>{const n=rep.reduce((a,z)=>a+z.r.part*pt,0),c=sur===5?'b5':'b20';P[c]=Math.max(P[c]??0,n);P.xp+=Math.round(n*(sur===5?4:3));suivi({type:'test',sur,note:n});garde();
     app.innerHTML=`<h1>${sur===5?'Test éclair':'Évaluation blanche'}</h1><p class="score">${virg(n)}/${sur}</p>
     ${['eq','prod','carre'].map(t=>{const l=rep.filter((_,i)=>qs[i].t===t);return`<p>${T[t].nom} : ${l.filter(z=>z.r.ok).length} sur ${l.length}</p>`}).join('')}
-    <h2>Correction</h2>${qs.map((q,i)=>`<section class="carte"><p class="petit">Question ${i+1} · ${virg(rep[i].r.part*pt)}/${virg(pt)}</p><p class="${q.texte?'':'math'}">${q.texte||q.html}</p><p>Ta réponse : ${esc(rep[i].x)}</p>${rep[i].r.ok?'<p><b>Juste</b></p>':etapes(q)}</section>`).join('')}
+    <h2>Correction</h2>${qs.map((q,i)=>`<section class="carte"><p class="petit">Question ${i+1} · ${virg(rep[i].r.part*pt)}/${virg(pt)}</p><p class="${q.texte?'':'math'}">${q.texte||q.html}</p><p>Ta réponse : ${joli(rep[i].x)}</p>${rep[i].r.ok?'<p><b>Juste</b></p>':etapes(q)}</section>`).join('')}
     <div class="rang"><button class="fort" id="re">Recommencer avec d'autres nombres</button></div>`;
     $('#re').onclick=()=>test(plan,sur);scrollTo(0,0)};
   pose(0)}
