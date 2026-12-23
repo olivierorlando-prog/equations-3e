@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Équations 3e : entraînement</title>
+<style>
+:root{--fond:#f3f1ea;--carte:#fff;--encre:#1d2b28;--gris:#5b6965;--trait:#d9d6ca;--tableau:#1f4a3f;--craie:#f6f4e8;--jaune:#f2c14e;--vert:#1f7a4d;--rouge:#b3372b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header{max-width:720px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:0}
+h1{font-size:1.6rem;line-height:1.2;margin:.4em 0}h2{font-size:1.15rem;margin:0 0 .3em}p{margin:.4em 0}
+button{font:inherit;cursor:pointer;border:1px solid var(--trait);background:var(--carte);color:var(--encre);border-radius:10px;padding:10px 16px;min-height:44px}
+button:hover{border-color:var(--tableau)}button:focus-visible,input:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}
+button.fort{background:var(--jaune);border-color:var(--jaune);font-weight:650}
+button.lien{border:0;background:none;padding:8px;text-decoration:underline;color:var(--gris)}
+.points{font-variant-numeric:tabular-nums;color:var(--gris);white-space:nowrap}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:14px;padding:16px;margin:12px 0}
+.theme{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.math,.eq{font-family:"STIX Two Math","Cambria Math",Cambria,Georgia,serif}
+.petit{color:var(--gris);font-size:.92rem}
+.jauge{height:8px;background:var(--trait);border-radius:4px;overflow:hidden;margin-top:8px}.jauge i{display:block;height:100%;background:var(--vert)}
+.tableau{background:var(--tableau);color:var(--craie);border-radius:14px;padding:28px 18px;text-align:center;margin:12px 0}
+.tableau .eq{font-size:clamp(1.35rem,6vw,2.1rem);line-height:1.6}.tableau .texte{font-size:1.1rem;text-align:left}
+.consigne{opacity:.85;font-size:.95rem;margin-bottom:8px}
+.reponse{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+input{font:inherit;font-size:1.15rem;width:7.5em;padding:9px 12px;border:2px solid var(--trait);border-radius:10px;background:#fff;color:var(--encre)}
+.rang{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.touche{min-width:48px;padding:8px}
+button[aria-pressed=true]{background:var(--tableau);color:#fff;border-color:var(--tableau)}
+.avis{border-left:5px solid var(--gris);padding:8px 14px;background:var(--carte);border-radius:0 10px 10px 0;margin:12px 0}
+.avis.ok{border-color:var(--vert)}.avis.non{border-color:var(--rouge)}
+ol{padding-left:1.4em}li{margin:.45em 0}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;font-size:.88em;margin:0 .15em}
+.frac span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
+.rac{white-space:nowrap}.rac span{border-top:1.5px solid currentColor;padding:0 .1em}
+.bloc{display:inline-block}
+.score{font-size:2.6rem;font-weight:700;margin:.1em 0}
+@media(max-width:480px){.tableau{padding:16px 14px;margin:8px 0}main,header{padding:10px 16px}#aucune{padding:8px 10px}.touche{min-width:44px}input{padding:7px 12px}}
+</style>
+</head>
+<body>
+<header><button class="lien" id="accueil">Accueil</button><span class="points" id="xp"></span></header>
+<main id="app" aria-live="polite"></main>
+<script>
+"use strict";
+/* ---------- Outils ---------- */
+const M='−',X='<i>x</i>',X2='<i>x</i>²';
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const nz=(a,b)=>{let n;do n=ri(a,b);while(!n);return n};
+const pick=t=>t[ri(0,t.length-1)];
+const num=n=>(n<0?M:'')+String(Math.abs(n)).replace('.',',');
+const par=n=>n<0?'('+num(n)+')':num(n);
+const coef=a=>a===1?'':a===-1?M:num(a);
+const plus=b=>b?(b>0?' + ':' '+M+' ')+Math.abs(b):'';
+const lin=(a,b)=>a?coef(a)+X+plus(b):num(b);
+const pgcd=(a,b)=>b?pgcd(b,a%b):Math.abs(a);
+function fr(n,d){if(d<0){n=-n;d=-d}const g=pgcd(n,d)||1;n/=g;d/=g;if(n===0)n=0;
+  return{v:n/d,html:d===1?num(n):(n<0?M:'')+`<span class="frac" role="img" aria-label="${Math.abs(n)} sur ${d}"><span>${Math.abs(n)}</span><span>${d}</span></span>`}}
+const rac=n=>`<span class="rac">√<span>${n}</span></span>`;
+const op=(k,x)=>(k>0?'On soustrait ':'On ajoute ')+(x?coef(Math.abs(k))+X:Math.abs(k))+' dans chaque membre';
+/* Résout ax + b = cx + d */
+function resous(a,b,c,d){const e=[];
+  if(c){e.push(`${op(c,1)} : ${lin(a-c,b)} = ${num(d)}`);a-=c}
+  if(b)e.push(`${op(b)} : ${lin(a,0)} = ${num(d-b)}`);
+  const s=fr(d-b,a);if(a!==1)e.push(`On divise chaque membre par ${par(a)} : ${X} = ${s.html}`);
+  return{e,s}}
+/* ---------- Exercices : f(x) = membre de gauche - membre de droite ---------- */
+function eq1(n){let a,b,c,d,s;
+  if(n===1){
+    if(Math.random()<.5){b=nz(-12,12);s=ri(-10,10);d=s+b;const r=resous(1,b,0,d);
+      return{html:`${lin(1,b)} = ${num(d)}`,sols:[r.s],e:r.e,aide:`Quelle opération annule « ${plus(b).trim()} » ?`,f:x=>x+b-d}}
+    a=pick([-6,-5,-4,-3,-2,2,3,4,5,6,7]);d=Math.random()<.6?a*nz(-9,9):nz(-15,15);const r=resous(a,0,0,d);
+    return{html:`${lin(a,0)} = ${num(d)}`,sols:[r.s],e:r.e,aide:`${lin(a,0)} signifie ${num(a)} × ${X}. Quelle opération annule cette multiplication ?`,f:x=>a*x-d}}
+  if(n===2){a=pick([-5,-4,-3,-2,2,3,4,5,6,7]);b=nz(-12,12);d=Math.random()<.6?a*ri(-8,8)+b:ri(-15,15);const r=resous(a,b,0,d);
+    return{html:`${lin(a,b)} = ${num(d)}`,sols:[r.s],e:r.e,aide:`Isole d'abord le terme en ${X}, puis divise.`,f:x=>a*x+b-d}}
+  if(n===3){do{a=nz(-6,9);c=nz(-6,9)}while(a===c);b=nz(-12,12);s=ri(-7,7);d=Math.random()<.6?(a-c)*s+b:nz(-12,12);const r=resous(a,b,c,d);
+    return{html:`${lin(a,b)} = ${lin(c,d)}`,sols:[r.s],e:r.e,aide:`Regroupe les termes en ${X} d'un côté et les nombres de l'autre.`,f:x=>a*x+b-c*x-d}}
+  if(n===4){let k;do{k=pick([-4,-3,-2,2,3,4,5]);c=nz(-5,6)}while(k===c);b=nz(-6,6);s=ri(-6,6);d=(k-c)*s+k*b;const r=resous(k,k*b,c,d);
+    return{html:`${num(k)}(${lin(1,b)}) = ${lin(c,d)}`,sols:[r.s],e:[`On développe : ${lin(k,k*b)} = ${lin(c,d)}`,...r.e],aide:'Commence par développer la parenthèse.',f:x=>k*(x+b)-c*x-d}}
+  const t=ri(1,3);
+  if(t===1){a=ri(3,7);s=ri(2,12);b=ri(1,10);d=(a-2)*s+b;const r=resous(a,b,2,d);
+    return{texte:`Je pense à un nombre. Si je le multiplie par ${a} puis que j'ajoute ${b}, j'obtiens la même chose que si j'ajoute ${d} à son double. Quel est ce nombre ?`,sols:[r.s],e:[`Soit ${X} le nombre cherché : ${lin(a,b)} = ${lin(2,d)}`,...r.e],aide:`Appelle ${X} le nombre. Le double du nombre s'écrit 2${X}.`,f:x=>a*x+b-2*x-d}}
+  if(t===2){s=ri(3,15);b=ri(2,9);d=4*s+2*b;const r=resous(4,2*b,0,d);
+    return{texte:`La longueur d'un rectangle mesure ${b} cm de plus que sa largeur. Son périmètre est de ${d} cm. Quelle est sa largeur, en cm ?`,sols:[r.s],e:[`Soit ${X} la largeur ; la longueur est ${lin(1,b)}.`,`Périmètre : 2(${X} + ${lin(1,b)}) = ${d}, soit ${lin(4,2*b)} = ${d}`,...r.e],aide:`Si la largeur est ${X}, la longueur est ${lin(1,b)}.`,f:x=>4*x+2*b-d}}
+  a=ri(7,12);c=ri(3,a-2);s=ri(4,12);d=(a-c)*s;const r=resous(a,0,c,d);
+  return{texte:`À la piscine, l'entrée coûte ${a} €. Avec une carte à ${d} €, l'entrée ne coûte plus que ${c} €. Pour combien d'entrées paie-t-on le même prix avec ou sans carte ?`,sols:[r.s],e:[`Soit ${X} le nombre d'entrées : ${lin(a,0)} = ${lin(c,d)}`,...r.e],aide:`Écris le prix de ${X} entrées sans carte, puis avec carte.`,f:x=>a*x-c*x-d}}
+const NUL='Un produit est nul si et seulement si au moins un de ses facteurs est nul.';
+const facteur=(a,b)=>{const s=fr(-b,a);return{s,t:`${lin(a,b)} = 0 donne ${X} = ${s.html}`}};
+function prod(n){let a,b,c,d,u,v;
+  if(n===1){do{b=nz(-10,10);d=nz(-10,10)}while(b===d);u=facteur(1,b);v=facteur(1,d);
+    return{html:`(${lin(1,b)})(${lin(1,d)}) = 0`,sols:[u.s,v.s],e:[NUL,u.t,v.t],aide:NUL,f:x=>(x+b)*(x+d)}}
+  if(n===2){do{a=pick([2,3,4,5]);b=nz(-12,12);c=pick([1,2,3,-1,-2]);d=nz(-10,10)}while(b*c===a*d);u=facteur(a,b);v=facteur(c,d);
+    return{html:`(${lin(a,b)})(${lin(c,d)}) = 0`,sols:[u.s,v.s],e:[NUL,u.t,v.t],aide:'Résous séparément les deux petites équations.',f:x=>(a*x+b)*(c*x+d)}}
+  if(n===3){a=ri(1,5);b=nz(-12,12);v=facteur(a,b);
+    return{html:`${coef(a)}${X2} ${b>0?'+':M} ${coef(Math.abs(b))}${X} = 0`,sols:[fr(0,1),v.s],e:[`On factorise par ${X} : ${X}(${lin(a,b)}) = 0`,NUL,`Le premier facteur donne ${X} = 0`,v.t],aide:`Quel est le facteur commun aux deux termes ?`,f:x=>a*x*x+b*x}}
+  let p,q,g;do{g=nz(-7,7);a=ri(1,4);b=nz(-8,8);c=ri(1,4);d=nz(-8,8);p=a+c;q=b+d}while(q===0||q===g*p);u=facteur(1,g);v=facteur(p,q);
+  const G=`(${lin(1,g)})`;
+  return{html:`${G}(${lin(a,b)}) + ${G}(${lin(c,d)}) = 0`,sols:[u.s,v.s],e:[`${G} est un facteur commun : ${G}[(${lin(a,b)}) + (${lin(c,d)})] = 0`,`On réduit : ${G}(${lin(p,q)}) = 0`,NUL,u.t,v.t],aide:`Factorise par ${G} avant de résoudre.`,f:x=>(x+g)*(a*x+b)+(x+g)*(c*x+d)}}
+const NC=[2,3,5,6,7,10,11,13,14,15,17,19,21,23];
+function finCarre(k){
+  if(k<0)return{sols:[],e:[`${num(k)} est négatif. Un carré n'est jamais négatif : il n'y a aucune solution.`]};
+  if(k===0)return{sols:[fr(0,1)],e:[`Le seul nombre dont le carré est 0 est 0 : ${X} = 0`]};
+  const r=Math.sqrt(k);
+  if(Number.isInteger(r))return{sols:[fr(r,1),fr(-r,1)],e:[`${k} est positif : il y a deux solutions, ${rac(k)} et ${M}${rac(k)}.`,`${rac(k)} = ${r}, donc ${X} = ${r} ou ${X} = ${M}${r}`]};
+  return{sols:[{v:r,html:rac(k)},{v:-r,html:M+rac(k)}],e:[`${k} est positif : il y a deux solutions.`,`${X} = ${rac(k)} ou ${X} = ${M}${rac(k)}`]}}
+function carre(n){const h=Math.random();let k,a,b,c;
+  if(n===1)k=h<.6?ri(1,12)**2:h<.75?0:-pick([1,4,9,16,25,36,49,7]);
+  else if(n===2)k=h<.7?pick(NC):h<.85?-pick(NC):ri(2,12)**2;
+  else k=h<.45?ri(1,10)**2:h<.75?pick(NC):h<.85?0:-ri(1,20);
+  const z=finCarre(k),aide='Regarde le signe du nombre de droite : positif, nul ou négatif ?';
+  if(n<=2)return{html:`${X2} = ${num(k)}`,...z,aide,k,f:x=>x*x-k};
+  b=nz(-15,15);
+  if(n===3){c=k+b;return{html:`${X2}${plus(b)} = ${num(c)}`,sols:z.sols,e:[`${op(b)} : ${X2} = ${num(k)}`,...z.e],aide:`Isole d'abord ${X2}.`,k,f:x=>x*x+b-c}}
+  a=ri(2,5);c=a*k+b;
+  return{html:`${a}${X2}${plus(b)} = ${num(c)}`,sols:z.sols,e:[`${op(b)} : ${a}${X2} = ${num(a*k)}`,`On divise chaque membre par ${a} : ${X2} = ${num(k)}`,...z.e],aide:`Isole d'abord ${X2}.`,k,f:x=>a*x*x+b-c}}
+const T={eq:{nom:'Premier degré',ex:`3${X} + 5 = ${X} ${M} 7`,g:eq1,niv:5,ch:1},
+ prod:{nom:'Produit nul',ex:`(${X} ${M} 2)(${X} + 5) = 0`,g:prod,niv:4,ch:2},
+ carre:{nom:'Équation x² = a',ex:`${X2} = 49`,g:carre,niv:4,ch:2}};
+const nouvelle=(t,n)=>({...T[t].g(n),t,n});
+/* ---------- Lecture et contrôle des réponses ---------- */
+function lire(s){s=s.trim().replace(/\s/g,'').replace(/[−–]/g,'-').replace(/,/g,'.').replace(/^x=/i,'');
+  let m=s.match(/^([+-]?)(\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
+  if(m){const d=m[3]===undefined?1:+m[3];return d?(m[1]==='-'?-1:1)*m[2]/d:NaN}
+  m=s.match(/^([+-]?)(\d*)√\(?(\d+)\)?$/);
+  return m?(m[1]==='-'?-1:1)*(m[2]===''?1:+m[2])*Math.sqrt(+m[3]):NaN}
+const egal=(a,b)=>Math.abs(a-b)<1e-9;
+function juge(q,vals,aucune){
+  const S=q.sols.map(s=>s.v);
+  if(aucune)return S.length?{ok:false,part:0,msg:q.t==='carre'?'Le nombre de droite est-il vraiment négatif, une fois x² isolé ?':'Cette équation a au moins une solution.'}:{ok:true,part:1};
+  const U=vals.filter((v,i)=>vals.findIndex(w=>egal(v,w))===i);
+  const bons=U.filter(v=>S.some(s=>egal(s,v))),faux=U.filter(v=>!S.some(s=>egal(s,v)));
+  if(!faux.length&&bons.length===S.length)return{ok:true,part:1};
+  let msg='Remplace x par ta réponse dans l\'équation : l\'égalité est-elle vraie ?';
+  if(!S.length)msg='Un carré peut-il être négatif ?';
+  else if(!faux.length)msg=q.t==='carre'?'Il manque une solution : deux nombres opposés ont le même carré.':'C\'est juste, mais il manque une solution.';
+  else if(faux.some(v=>S.some(s=>Math.abs(s-v)<.06)))msg='Tu donnes une valeur approchée. Écris la valeur exacte, avec une fraction ou une racine carrée.';
+  else if(q.t==='carre'&&faux.some(v=>q.k&&egal(v,q.k/2)))msg='Attention : x² signifie x × x, pas 2 × x.';
+  else if(q.t!=='carre'&&faux.some(v=>S.some(s=>s&&egal(s,-v))))msg=q.t==='prod'?'Attention au signe : x + 3 = 0 donne x = −3.':'Tu es tout près : vérifie les signes.';
+  return{ok:false,part:!faux.length&&bons.length?.5:0,msg}}
+/* ---------- Progression, sur cet appareil seulement ---------- */
+const CLE='equations-3e-v1',vide=()=>({xp:0,b5:null,b20:null,th:{eq:{n:1,s:0,ok:0,max:0},prod:{n:1,s:0,ok:0,max:0},carre:{n:1,s:0,ok:0,max:0}}});
+let P=vide();try{const l=JSON.parse(localStorage.getItem(CLE));if(l&&l.th&&l.th.eq&&l.th.prod&&l.th.carre)P=l}catch(e){}
+const garde=()=>{try{localStorage.setItem(CLE,JSON.stringify(P))}catch(e){}document.getElementById('xp').textContent=P.xp+' points'};
+/* ---------- Interface ---------- */
+const app=document.getElementById('app'),$=s=>app.querySelector(s);
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const virg=n=>String(n).replace('.',',');
+const etapes=q=>`<ol class="math">${q.e.map(s=>`<li>${s.replace(/ : ([^:]*=[^:]*)$/,' : <span class="bloc">$1</span>')}</li>`).join('')}</ol><p class="math"><b>${q.sols.length>1?'Solutions':q.sols.length?'Solution':'Aucune solution'}${q.sols.length?' : '+q.sols.map(s=>s.html).join(' et '):''}</b></p>`;
+const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
+function champs(q){const deux=T[q.t].ch===2;
+  return`<form id="f"><div class="reponse"><label class="math">${q.texte?'Réponse':X+' ='} <input id="r1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>${deux?`<label class="math">ou ${X} = <input id="r2" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`:''}</div>
+  ${deux?'<p class="petit">S\'il n\'y a qu\'une solution, laisse la deuxième case vide.</p>':''}
+  <div class="rang"><button type="button" class="touche" data-k="−" aria-label="signe moins">−</button><button type="button" class="touche" data-k="/" aria-label="fraction">/</button><button type="button" class="touche" data-k="," aria-label="virgule">,</button>${q.t==='carre'?'<button type="button" class="touche" data-k="√" aria-label="racine carrée">√</button>':''}${deux?'<button type="button" id="aucune" aria-pressed="false">Aucune solution</button>':''}</div>
+  <div class="rang"><button class="fort" id="ok">Valider</button><span id="plus"></span></div></form><div id="avis"></div>`}
+function brancher(q,suite){let cible=$('#r1');const au=$('#aucune');
+  app.querySelectorAll('input').forEach(i=>{i.onfocus=()=>cible=i;i.oninput=()=>au&&au.setAttribute('aria-pressed','false')});
+  app.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const p=cible.selectionStart??cible.value.length,f=cible.selectionEnd??p;cible.value=cible.value.slice(0,p)+b.dataset.k+cible.value.slice(f);cible.focus();cible.setSelectionRange(p+1,p+1);cible.oninput()}});
+  if(au)au.onclick=()=>{const v=au.getAttribute('aria-pressed')!=='true';au.setAttribute('aria-pressed',v);if(v)app.querySelectorAll('input').forEach(i=>i.value='')};
+  $('#f').onsubmit=e=>{e.preventDefault();const aucune=!!au&&au.getAttribute('aria-pressed')==='true';
+    const txt=[...app.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean),vals=txt.map(lire);
+    if(!aucune&&!txt.length)return avis('','Écris une réponse avant de valider.');
+    if(vals.some(Number.isNaN))return avis('','Je ne comprends pas cette écriture. Exemples : −3 ; 2,5 ; 7/3'+(q.t==='carre'?' ; √5':''));
+    suite(juge(q,vals,aucune),aucune?'aucune solution':txt.join(' et '))};
+  if(matchMedia('(pointer:fine)').matches)cible.focus()}
+const avis=(c,h)=>{$('#avis').innerHTML=`<div class="avis ${c}">${h}</div>`;$('#avis').scrollIntoView({block:'nearest'})};
+function accueil(){garde();
+  app.innerHTML=`<h1>Équations : prépare ton évaluation</h1><p>Choisis un thème, puis termine par une évaluation blanche.</p>
+  ${Object.entries(T).map(([t,o])=>{const p=P.th[t];return`<section class="carte"><div class="theme"><div><h2>${o.nom}</h2><div class="math">${o.ex}</div></div><button class="fort" data-t="${t}" aria-label="S'entraîner : ${o.nom}">S'entraîner</button></div><div class="jauge"><i style="width:${100*p.max/o.niv}%"></i></div><div class="petit">${p.max} niveau${p.max>1?'x':''} réussi${p.max>1?'s':''} sur ${o.niv}</div></section>`}).join('')}
+  <section class="carte"><div class="theme"><div><h2>Test éclair sur 5</h2><div class="petit">5 questions faciles${P.b5!==null?` · meilleur score : ${virg(P.b5)}/5`:''}</div></div><button id="t5">Commencer</button></div></section>
+  <section class="carte"><div class="theme"><div><h2>Évaluation blanche sur 20</h2><div class="petit">10 questions, sans aide, correction à la fin${P.b20!==null?` · meilleur score : ${virg(P.b20)}/20`:''}</div></div><button id="t20">Commencer</button></div></section>
+  <div class="rang"><button id="cours">Revoir la méthode</button><button class="lien" id="raz">Effacer ma progression</button></div>
+  <p class="petit">Aucun compte, aucun nom : ta progression reste sur cet appareil.</p>`;
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>entraine(b.dataset.t));
+  $('#t5').onclick=()=>test([['eq',1],['eq',2],['prod',1],['carre',1],['carre',1]],5);
+  $('#t20').onclick=()=>test([['eq',2],['eq',3],['eq',4],['eq',5],['prod',1],['prod',2],['prod',3],['carre',1],['carre',2],['carre',3]],20);
+  $('#cours').onclick=cours;
+  $('#raz').onclick=()=>{if(confirm('Effacer tous tes points et tes niveaux ?')){P=vide();accueil()}};scrollTo(0,0)}
+function entraine(t){const p=P.th[t],o=T[t],q=nouvelle(t,p.n);let essai=0,aide=false;
+  app.innerHTML=`<h2>${o.nom}</h2><div class="rang" role="group" aria-label="Niveau"><span>Niveau</span>${Array.from({length:o.niv},(_,i)=>`<button data-n="${i+1}" aria-pressed="${p.n===i+1}" class="touche" aria-label="Niveau ${i+1}">${i+1}</button>`).join('')}</div><p class="petit">Série en cours : ${p.s} sur 3 pour réussir le niveau</p>${enonce(q)}${champs(q)}`;
+  $('#plus').innerHTML='<button type="button" id="aide">Un indice</button> <button type="button" class="lien" id="voir">Voir la correction</button>';
+  app.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{p.n=+b.dataset.n;p.s=0;entraine(t)});
+  const fin=(c,h)=>{garde();avis(c,h);$('#ok').disabled=true;$('#plus').innerHTML='<button type="button" class="fort" id="suiv">Question suivante</button>';$('#ok').hidden=true;$('#suiv').onclick=()=>entraine(t);$('#suiv').focus()};
+  $('#aide').onclick=()=>{aide=true;avis('',q.aide)};
+  $('#voir').onclick=()=>{p.s=0;fin('',etapes(q))};
+  brancher(q,r=>{if($('#ok').disabled)return;
+    if(r.ok){const g=essai||aide?5:10;P.xp+=g;p.ok++;p.s++;let m='';
+      if(p.s>=3){p.max=Math.max(p.max,p.n);p.s=0;if(p.n<o.niv){p.n++;m=` Niveau réussi, tu passes au niveau ${p.n} !`}else m=' Tu as réussi le dernier niveau !'}
+      fin('ok',`<b>Bravo, +${g} points.</b>${m}${etapes(q)}`)}
+    else if(!essai){essai=1;avis('non',`<b>Pas encore.</b> ${r.msg} Tu as un deuxième essai.`)}
+    else{p.s=0;fin('non',`<b>Ce n'est pas ça.</b> Voici la correction :${etapes(q)}`)}});
+  scrollTo(0,0)}
+function test(plan,sur){const qs=plan.map(([t,n])=>nouvelle(t,n)),rep=[],pt=sur/qs.length;
+  const pose=i=>{const q=qs[i];app.innerHTML=`<p class="petit">Question ${i+1} sur ${qs.length} · ${virg(pt)} point${pt>1?'s':''}</p>${enonce(q)}${champs(q)}`;
+    $('#plus').innerHTML='<button type="button" class="lien" id="passe">Je ne sais pas</button>';
+    const s=(r,x)=>{rep.push({r,x});i+1<qs.length?pose(i+1):bilan()};
+    $('#passe').onclick=()=>s({ok:false,part:0},'pas de réponse');brancher(q,s);scrollTo(0,0)};
+  const bilan=()=>{const n=rep.reduce((a,z)=>a+z.r.part*pt,0),c=sur===5?'b5':'b20';P[c]=Math.max(P[c]??0,n);P.xp+=Math.round(n*(sur===5?4:3));garde();
+    app.innerHTML=`<h1>${sur===5?'Test éclair':'Évaluation blanche'}</h1><p class="score">${virg(n)}/${sur}</p>
+    ${['eq','prod','carre'].map(t=>{const l=rep.filter((_,i)=>qs[i].t===t);return`<p>${T[t].nom} : ${l.filter(z=>z.r.ok).length} sur ${l.length}</p>`}).join('')}
+    <h2>Correction</h2>${qs.map((q,i)=>`<section class="carte"><p class="petit">Question ${i+1} · ${virg(rep[i].r.part*pt)}/${virg(pt)}</p><p class="${q.texte?'':'math'}">${q.texte||q.html}</p><p>Ta réponse : ${esc(rep[i].x)}</p>${rep[i].r.ok?'<p><b>Juste</b></p>':etapes(q)}</section>`).join('')}
+    <div class="rang"><button class="fort" id="re">Recommencer avec d'autres nombres</button></div>`;
+    $('#re').onclick=()=>test(plan,sur);scrollTo(0,0)};
+  pose(0)}
+function cours(){const c=(t,q,note)=>`<section class="carte"><h2>${t}</h2><p>${note}</p><p class="math">${q.html}</p>${etapes(q)}</section>`;
+  const r=resous(5,3,2,-6);
+  app.innerHTML=`<h1>La méthode</h1>
+  ${c('Premier degré',{html:`${lin(5,3)} = ${lin(2,-6)}`,e:r.e,sols:[r.s]},'On fait la même opération dans les deux membres pour isoler x.')}
+  ${c('Produit nul',{html:`(${lin(1,-4)})(${lin(2,3)}) = 0`,e:[NUL,facteur(1,-4).t,facteur(2,3).t],sols:[fr(4,1),fr(-3,2)]},'On ne développe pas : on résout une petite équation par facteur.')}
+  <section class="carte"><h2>Équation ${X2} = <i>a</i></h2><ul><li>Si <i>a</i> est positif : deux solutions, <span class="math">${rac('<i>a</i>')} et ${M}${rac('<i>a</i>')}</span>.</li><li>Si <i>a</i> est nul : une seule solution, 0.</li><li>Si <i>a</i> est négatif : aucune solution, car un carré n'est jamais négatif.</li></ul></section>`;scrollTo(0,0)}
+document.getElementById('accueil').onclick=accueil;accueil();
+</script>
+</body>
+</html>
