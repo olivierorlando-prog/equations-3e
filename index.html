@@ -33,9 +33,13 @@ button[aria-pressed=true]{background:var(--tableau);color:#fff;border-color:var(
 .avis.ok{border-color:var(--vert)}.avis.non{border-color:var(--rouge)}
 ol{padding-left:1.4em}li{margin:.45em 0}
 .frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.15;font-size:.88em;margin:0 .15em}
-.frac span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
-.rac{white-space:nowrap}.rac span{border-top:1.5px solid currentColor;padding:0 .1em}
+.frac>span:first-child{border-bottom:1.5px solid currentColor;padding:0 .25em}
+.rac{white-space:nowrap}.rac>span{border-top:1.5px solid currentColor;padding:0 .1em}
 .bloc{display:inline-block}
+.champ{display:inline-flex;align-items:center;gap:6px}.icone{padding:6px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.apercu{min-height:2.6em;display:flex;align-items:center;flex-wrap:wrap;gap:.6em;font-size:1.3rem}.apercu small{font:.92rem system-ui,sans-serif;color:var(--gris)}.trou{border:1.5px dashed currentColor;opacity:.5;padding:0 .3em;border-radius:3px}
+.clavier{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:400px;margin:10px 0;padding:8px;background:var(--trait);border-radius:14px}.clavier button{padding:4px;min-height:46px;font-size:1.2rem}.clavier .op{background:var(--fond)}.clavier .large{grid-column:span 3;font-size:1rem}
+[hidden],#f:has(#ok[hidden]) .clavier,#f:has(#ok[hidden]) .icone{display:none!important}
 .score{font-size:2.6rem;font-weight:700;margin:.1em 0}
 @media(max-width:480px){.tableau{padding:16px 14px;margin:8px 0}main,header{padding:10px 16px}#aucune{padding:8px 10px}.touche{min-width:44px}input{padding:7px 12px}}
 </style>
@@ -129,11 +133,26 @@ function serie(plan,sur){const avant=vues;let qs,k,i=0;
   do{vues=avant;qs=plan.map(([t,n])=>nouvelle(t,n));k=qs.filter(q=>q.t==='carre'&&!q.sols.length).length}while(sur===20&&(k<1||k>2)&&++i<100);
   return qs}
 /* ---------- Lecture et contrôle des réponses ---------- */
-function lire(s){s=s.trim().replace(/\s/g,'').replace(/[−–]/g,'-').replace(/,/g,'.').replace(/^x=/i,'');
-  let m=s.match(/^([+-]?)(\d+(?:\.\d+)?)(?:\/(-?\d+(?:\.\d+)?))?$/);
-  if(m){const d=m[3]===undefined?1:+m[3];return d?(m[1]==='-'?-1:1)*m[2]/d:NaN}
-  m=s.match(/^([+-]?)(\d*)√\(?(\d+)\)?$/);
-  return m?(m[1]==='-'?-1:1)*(m[2]===''?1:+m[2])*Math.sqrt(+m[3]):NaN}
+/* Lit une réponse et la met en forme : signes, parenthèses, fractions, racines. calc = opération laissée à faire */
+function lis(s){s=s.replace(/\s/g,'').replace(/[−–]/g,'-').replace(/,/g,'.').replace(/\*/g,'×').replace(/:/g,'÷').replace(/^x=/i,'');
+  let i=0,calc=false,trou=false,neg=false;const dedans=a=>a.nu??a.html;
+  const atome=()=>{const c=s[i];
+    if(c==='('){i++;const g=somme(),f=s[i]===')';if(f)i++;else trou=true;return{v:g.v,r:g.r,nu:g.html,html:'('+g.html+(f?')':'')}}
+    if(c==='√'){i++;const a=atome();if(a.v<0)neg=true;return{v:Math.sqrt(a.v),r:true,html:rac(dedans(a))}}
+    if(c==='-'){i++;const a=atome();return{v:-a.v,r:a.r,html:M+a.html}}
+    const m=s.slice(i).match(/^\d+(\.\d*)?/);
+    if(!m){trou=true;return{v:NaN,html:'<span class="trou">&nbsp;</span>'}}
+    i+=m[0].length;if(m[0].endsWith('.'))trou=true;return{v:+m[0],r:false,html:m[0].replace('.',',')}};
+  const produit=()=>{let a=atome();for(;;){const c=s[i];
+    if(c==='/'){i++;const b=atome();a={v:b.v?a.v/b.v:NaN,r:a.r||b.r,html:`<span class="frac"><span>${dedans(a)}</span><span>${dedans(b)}</span></span>`}}
+    else if(c&&'×÷√('.includes(c)){const signe='×÷'.includes(c);if(signe)i++;const b=atome();if(c==='÷'||!!a.r===!!b.r)calc=true;
+      a={v:c==='÷'?(b.v?a.v/b.v:NaN):a.v*b.v,r:a.r||b.r,html:a.html+(signe?' '+c+' ':'')+b.html}}
+    else return a}};
+  const somme=()=>{let g='';if(s[i]==='-'||s[i]==='+')g=s[i++];let a=produit();if(g==='-')a={v:-a.v,r:a.r,html:M+a.html};
+    while(s[i]==='+'||s[i]==='-'){const c=s[i++],b=produit();calc=true;a={v:c==='+'?a.v+b.v:a.v-b.v,r:a.r||b.r,html:a.html+(c==='+'?' + ':' '+M+' ')+b.html}}
+    return a};
+  const a=somme(),reste=s.slice(i);return{v:trou||reste?NaN:a.v,html:a.html+esc(reste),calc,neg}}
+const lire=s=>lis(s).v;
 const egal=(a,b)=>Math.abs(a-b)<1e-9;
 function juge(q,vals,aucune){
   const S=q.sols.map(s=>s.v);
@@ -159,20 +178,39 @@ const app=document.getElementById('app'),$=s=>app.querySelector(s);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const virg=n=>String(n).replace('.',',');
 const etapes=q=>`<ol class="math">${q.e.map(s=>`<li>${s.replace(/ : ([^:]*=[^:]*)$/,' : <span class="bloc">$1</span>')}</li>`).join('')}</ol><p class="math"><b>${q.sols.length>1?'Solutions':q.sols.length?'Solution':'Aucune solution'}${q.sols.length?' : '+q.sols.map(s=>s.html).join(' et '):''}</b></p>`;
-const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':q.t==='carre'?'Résous l\'équation, si c\'est possible. Attention : elle peut n\'avoir aucune solution.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
+const enonce=q=>`<div class="tableau"><div class="consigne">${q.texte?'Mets le problème en équation, puis résous.':q.t==='carre'?'Résous l\'équation, si c\'est possible. Attention&nbsp;: elle peut n\'avoir aucune solution.':'Résous l\'équation.'}</div>${q.texte?`<div class="texte">${q.texte}</div>`:`<div class="eq">${q.html}</div>`}</div>`;
 function champs(q){const deux=T[q.t].ch===2;
-  return`<form id="f"><div class="reponse"><label class="math">${q.texte?'Réponse':X+' ='} <input id="r1" autocomplete="off" autocapitalize="off" spellcheck="false"></label>${deux?`<label class="math">ou ${X} = <input id="r2" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`:''}</div>
+  const champ=(id,nom)=>`<span class="champ"><label class="math">${nom} <input id="${id}" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button type="button" class="icone" data-pour="${id}" aria-label="Clavier de maths" title="Clavier de maths" aria-expanded="false" aria-controls="clavier"><svg width="26" height="20" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="1" width="24" height="18" rx="3"/><path d="M6 6h.01M11 6h.01M16 6h.01M21 6h.01M6 10h.01M11 10h.01M16 10h.01M21 10h.01M8 14.5h10"/></svg></button></span>`;
+  const touche=([k,nom,h,c])=>`<button type="button" class="${c||''}" data-k="${k}"${nom?` aria-label="${nom}"`:''}>${h||k}</button>`;
+  const T5=['7','8','9',['÷','divisé par','','op'],['suppr','effacer le dernier caractère','⌫','op'],'4','5','6',['×','multiplié par','','op'],['(','ouvrir la parenthèse','','op'],'1','2','3',['−','moins','','op'],[')','fermer la parenthèse','','op'],'0',[',','virgule'],['/','fraction','<span class="frac"><span>a</span><span>b</span></span>','op'],['+','plus','','op'],['√','racine carrée','','op'],['gauche','déplacer le curseur à gauche','◀','op'],['droite','déplacer le curseur à droite','▶','op'],['vider','','Tout effacer','op large']];
+  return`<form id="f"><div class="reponse">${champ('r1',q.texte?'Réponse':X+' =')}${deux?champ('r2','ou '+X+' ='):''}</div>
+  <div class="apercu math" id="apercu" aria-hidden="true" hidden></div>
+  <div class="clavier" id="clavier" role="group" aria-label="Clavier de maths" hidden>${T5.map(t=>touche([].concat(t))).join('')}</div>
   ${deux?'<p class="petit">S\'il n\'y a qu\'une solution, laisse la deuxième case vide.</p>':''}
-  <div class="rang"><button type="button" class="touche" data-k="−" aria-label="signe moins">−</button><button type="button" class="touche" data-k="/" aria-label="fraction">/</button><button type="button" class="touche" data-k="," aria-label="virgule">,</button>${q.t==='carre'?'<button type="button" class="touche" data-k="√" aria-label="racine carrée">√</button>':''}${deux?'<button type="button" id="aucune" aria-pressed="false">Aucune solution</button>':''}</div>
+  <div class="rang"><span class="rang" id="rapide" style="margin:0"><button type="button" class="touche" data-k="−" aria-label="signe moins">−</button><button type="button" class="touche" data-k="/" aria-label="fraction">/</button><button type="button" class="touche" data-k="," aria-label="virgule">,</button>${q.t==='carre'?'<button type="button" class="touche" data-k="√" aria-label="racine carrée">√</button>':''}</span>${deux?'<button type="button" id="aucune" aria-pressed="false">Aucune solution</button>':''}</div>
   <div class="rang"><button class="fort" id="ok">Valider</button><span id="plus"></span></div></form><div id="avis"></div>`}
-function brancher(q,suite){let cible=$('#r1');const au=$('#aucune');
-  app.querySelectorAll('input').forEach(i=>{i.onfocus=()=>cible=i;i.oninput=()=>au&&au.setAttribute('aria-pressed','false')});
-  app.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const p=cible.selectionStart??cible.value.length,f=cible.selectionEnd??p;cible.value=cible.value.slice(0,p)+b.dataset.k+cible.value.slice(f);cible.focus();cible.setSelectionRange(p+1,p+1);cible.oninput()}});
-  if(au)au.onclick=()=>{const v=au.getAttribute('aria-pressed')!=='true';au.setAttribute('aria-pressed',v);if(v)app.querySelectorAll('input').forEach(i=>i.value='')};
+let padOuvert=false;
+function brancher(q,suite){let cible=$('#r1');const au=$('#aucune'),I=[...app.querySelectorAll('input')],B=[...app.querySelectorAll('.icone')];
+  const montre=()=>{const l=I.map(i=>i.value.trim()),z=$('#apercu');z.hidden=!l.some(Boolean)||!(padOuvert||l.some(v=>/[\/√()×÷*:]/.test(v)));
+    z.innerHTML='<small>Ta réponse :</small>'+l.map(v=>v&&`<span>${lis(v).html}</span>`).filter(Boolean).join('<small>ou</small>')};
+  /* clavier de maths ouvert : celui du téléphone reste fermé */
+  const pad=()=>{$('#clavier').hidden=!padOuvert;$('#rapide').hidden=padOuvert;I.forEach(i=>i.inputMode=padOuvert?'none':'text');B.forEach(b=>b.setAttribute('aria-expanded',padOuvert&&b.dataset.pour===cible.id));montre()};
+  const change=()=>{if(au)au.setAttribute('aria-pressed','false');montre()};
+  I.forEach(i=>{i.onfocus=()=>{cible=i;B.forEach(b=>b.setAttribute('aria-expanded',padOuvert&&b.dataset.pour===i.id))};i.oninput=change});
+  B.forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const i=$('#'+b.dataset.pour);padOuvert=!(padOuvert&&cible===i);cible=i;pad();i.blur();i.focus();if(padOuvert)$('#clavier').scrollIntoView({block:'nearest'})}});
+  app.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const k=b.dataset.k,v=cible.value;let p=cible.selectionStart??v.length,f=cible.selectionEnd??p,n=v;
+    if(k==='gauche')p=Math.max(0,p-1);else if(k==='droite')p=Math.min(v.length,f+1);else if(k==='vider'){n='';p=0}
+    else if(k==='suppr'){if(p===f&&p)p--;n=v.slice(0,p)+v.slice(f)}
+    else{n=v.slice(0,p)+k+v.slice(f);if(n.length>30)return;p++}
+    cible.focus();if(n!==v){cible.value=n;change()}cible.setSelectionRange(p,p)}});
+  pad();
+  if(au)au.onclick=()=>{const v=au.getAttribute('aria-pressed')!=='true';au.setAttribute('aria-pressed',v);if(v){I.forEach(i=>i.value='');montre()}};
   $('#f').onsubmit=e=>{e.preventDefault();const aucune=!!au&&au.getAttribute('aria-pressed')==='true';
-    const txt=[...app.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean),vals=txt.map(lire);
+    const txt=[...app.querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean),lus=txt.map(lis),vals=lus.map(l=>l.v);
     if(!aucune&&!txt.length)return avis('','Écris une réponse avant de valider.');
+    if(!aucune&&lus.some(l=>l.neg))return avis('','Un nombre négatif n\'a pas de racine carrée.');
     if(vals.some(Number.isNaN))return avis('','Je ne comprends pas cette écriture. Exemples : −3 ; 2,5 ; 7/3'+(q.t==='carre'?' ; √5':''));
+    if(!aucune&&lus.some(l=>l.calc))return avis('','Termine le calcul : écris le résultat, pas l\'opération. Une fraction comme 7/3 convient.');
     suite(juge(q,vals,aucune),aucune?'aucune solution':txt.join(' et '))};
   if(matchMedia('(pointer:fine)').matches)cible.focus()}
 const avis=(c,h)=>{$('#avis').innerHTML=`<div class="avis ${c}">${h}</div>`;$('#avis').scrollIntoView({block:'nearest'})};
